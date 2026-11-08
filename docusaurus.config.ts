@@ -22,7 +22,6 @@ const config: Config = {
   projectName: 'interstellar-docs-tech', // Usually your repo name.
 
   onBrokenLinks: 'throw', /*'throw', to set for production*/ 
-  onBrokenMarkdownLinks: 'warn',
 
   // Even if you don't use internationalization, you can use this field to set
   // useful metadata like html lang. For example, if your site is Chinese, you
@@ -36,6 +35,9 @@ themes: ['@docusaurus/theme-mermaid'], // ✅ Add this line
 
   markdown: {
     mermaid: true, // ✅ Enables mermaid syntax in Markdown
+    hooks: {
+      onBrokenMarkdownLinks: 'warn',
+    },
   },
 
   themeConfig: {
@@ -165,7 +167,7 @@ themes: ['@docusaurus/theme-mermaid'], // ✅ Add this line
         },
 
 
-
+        /*
 
         {
           type: 'docSidebar',

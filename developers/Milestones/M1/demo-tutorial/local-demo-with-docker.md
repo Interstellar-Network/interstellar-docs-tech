@@ -115,8 +115,7 @@ the core cryptographic artifact used by the Trusted Action Validation Protocol (
 The token is generated through a hardware-secure pipeline starting from VHDL logic descriptions, synthesized into 
 Verilog and compiled using the`Yosis` and `abc` logic synthesis toolchain. The resulting master circuits define both the secure display and interaction logic — including the Secure Circuit Descriptor (`scd`) and its runtime variant, `skcd`, used for verifiable evaluation.
 
-Once built, these circuits are uploaded to IPFS and used to enable real-time, **privacy-preserving visual cryptographic** 
-**challenges**, ensuring each critical **user interaction** is verifiable and **resistant to malware, phishing, and adversarial AI**.
+Once built, these circuits are uploaded to IPFS and used to generate **single-use visual cryptographic challenges**, binding each critical **user interaction** to one specific transaction so it cannot be replayed. This provides the **foundation** for further layers of the system design, aimed at stronger resistance to malware, phishing and adversarial AI. In its current form, the challenge does **not** protect against malware or an AI agent able to capture the screen; see [Security Model](developers/SDK/security-model.md).
 
 :::
 
