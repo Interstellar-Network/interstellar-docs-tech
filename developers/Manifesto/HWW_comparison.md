@@ -127,7 +127,7 @@ As attacks shift from stealing keys to stealing *intent*, Interstellar offers th
 
 :::tip Skip the Docs?
 
-Ready to see Interstellar in action? Jump to the **[Shortcut Path for Reviewers](../Milestones/M1/quick-start-evaluator.md)** to evaluate Milestone 1 directly — no need to read the full documentation upfront.
+Ready to see Interstellar in action? Jump to the **[Shortcut Path for Reviewers](../Milestones/M7/quick-start-evaluator.md)** to evaluate the latest milestone (Milestone 7) directly — no need to read the full documentation upfront. For the original baseline, see the [Milestone 1 shortcut](../Milestones/M1/quick-start-evaluator.md).
 
 :::
 
