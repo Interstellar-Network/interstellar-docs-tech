@@ -42,8 +42,9 @@ roadmap #338/#339) and will be repointed to the M7 release tag once it is merged
 
 ## Prerequisites
 
-- Toolchain installed: follow [Ubuntu 26.04 Setup](/developers/Milestones/M7/setup-ubuntu) —
-  `terraform` (`>= 1.7`) or `tofu` (`>= 1.8`), Docker or rootless Podman for `local-kind`.
+- Toolchain installed: follow [Ubuntu 26.04 Setup](../setup-ubuntu.md) — `docker.io` + `kind`
+  from apt, `kubectl`/`helm`/`opentofu` via snap; `terraform` (`>= 1.7`) works as an
+  alternative to `tofu` (`>= 1.8`). Docker or rootless Podman is required for `local-kind`.
 - `kubectl` and `helm` are only needed for **manual** verification; the Terraform providers do
   not require them on `PATH`.
 - `linux/amd64` host for `local-kind` (all images are `linux/amd64`).
@@ -53,7 +54,7 @@ roadmap #338/#339) and will be repointed to the M7 release tag once it is merged
   `BITCOIN_TESTNET_API_KEY` / `MOONPAY_SECRET_KEY` — placeholders leave pods `NotReady` and the
   CLI Job incomplete; the module's preconditions fail loudly on empty credentials.
 - The commands below assume your working directory is the `containers/` clone created in
-  [Get the containers repo](/developers/Milestones/M7/setup-ubuntu#get-the-containers-repo).
+  [Get the containers repo](../setup-ubuntu.md#get-the-containers-repo).
 
 ## Quickstart (local-kind)
 
@@ -70,28 +71,30 @@ roadmap #338/#339) and will be repointed to the M7 release tag once it is merged
    (see [`terraform.tfvars.example`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/terraform/environments/local-kind/terraform.tfvars.example)),
    then populate `ghcr_username`, `ghcr_token`, `bitcoin_testnet_api_key` and
    `moonpay_secret_key`. It is gitignored — never commit it.
-3. **Initialise, plan and apply** —
+3. **Initialise, plan and apply** — `terraform` and `tofu` are interchangeable throughout (the
+   [setup page](../setup-ubuntu.md) now defaults to OpenTofu):
    ```bash
    terraform init      # or: tofu init
-   terraform plan
-   terraform apply
+   terraform plan      # or: tofu plan
+   terraform apply     # or: tofu apply
    ```
    `local-kind` defaults to `helm_wait = false` (apply returns before pods are Ready); set
    `helm_wait = true` in `terraform.tfvars` to block until the release is ready.
 4. **Point `kubectl` at the new cluster** —
    ```bash
-   export KUBECONFIG="$(terraform output -raw kubeconfig_path)"
+   export KUBECONFIG="$(terraform output -raw kubeconfig_path)"   # or: tofu output -raw kubeconfig_path
    kubectl get ns interstellar
    kubectl -n interstellar get pods
    ```
 5. **Wait for the CLI init Job and read its logs** —
    ```bash
+   # with OpenTofu, replace every `terraform output` below by `tofu output`
    kubectl -n interstellar wait --for=condition=complete --timeout=15m job/$(terraform output -raw cli_job_name)
    kubectl -n interstellar logs job/$(terraform output -raw cli_job_name)
    ```
 6. **Tear down** —
    ```bash
-   terraform destroy
+   terraform destroy   # or: tofu destroy
    ```
    If an apply was interrupted, remove the leftover cluster first:
    `kind delete cluster --name interstellar`.
@@ -114,8 +117,9 @@ Authoritative walkthrough:
    `/etc/rancher/k3s/k3s.yaml`, or an EKS/GKE/AKS/Hetzner kubeconfig) and optionally
    `kube_context`; point `existing_secret_name` / `ghcr_pull_secret_name` at pre-existing
    Secrets (or enable the create flags with real credentials).
-3. `terraform init` (or `tofu init`), then `terraform plan` and `terraform apply`.
-4. Verify with the exported outputs: `terraform output verify_commands`.
+3. `terraform init` (or `tofu init`), then `terraform plan` and `terraform apply` (the same
+   commands work with `tofu`).
+4. Verify with the exported outputs: `terraform output verify_commands` (or: `tofu output verify_commands`).
 
 Production defaults apply here: `use_dev_values = false`, `deploy_cli_job = false`,
 `helm_wait = true`. For HW SGX deployments, install and enable an SGX device plugin on the
@@ -128,36 +132,31 @@ cluster.
 `create_app_secret = false` together with `existing_secret_name` /
 `ghcr_pull_secret_name` pointing at externally managed Secrets (External Secrets Operator,
 Vault, sealed-secrets) — or at minimum an encrypted remote state backend plus `0600` local state.
-Secret values written with `echo` pick up a trailing newline that is encoded verbatim into the
-key; create the files with `printf '%s'`.
+A trailing newline picked up by `echo` is encoded verbatim into the key — see the
+`Secret values with a trailing newline` bullet under [Troubleshooting](#troubleshooting).
 
 :::
 
 ## Troubleshooting
 
-One line per known failure mode; the upstream
+Top reviewer blockers only — the upstream
 [`Troubleshooting`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-terraform.md#troubleshooting)
-section is the authoritative, detailed version.
+section is the authoritative, complete list.
 
-- **`terraform init -upgrade` when switching between Terraform and OpenTofu** — no lockfile is
-  committed, so re-resolve providers with `init -upgrade` after changing binaries.
-- **Podman rootless cgroup v2 delegation** — kind on rootless Podman needs `systemd` cgroup
-  manager, cgroup v2 and `Delegate=yes` for your user slice.
-- **Interrupted kind apply cleanup** — a failed `apply` can leave the cluster behind; run
-  `kind delete cluster --name interstellar` before re-running.
-- **Provider auth / kind cert smoke check** — verify credentials with `kubectl --kubeconfig
-  "$(terraform output -raw kubeconfig_path)" get ns interstellar`; if provider configuration
-  fails at apply time, use the two-step fallback `terraform apply -target=kind_cluster.this`
-  then `terraform apply`.
-- **`existingSecret` vs created Secret naming** — Terraform always passes the derived app
-  Secret name as `secrets.existingSecret`; a custom `existing_secret_name` must already exist
-  with the `BITCOIN_TESTNET_API_KEY` and `MOONPAY_SECRET_KEY` keys.
+- **`init -upgrade` when switching between Terraform and OpenTofu** — no lockfile is committed,
+  so re-resolve providers with `terraform init -upgrade` (or `tofu init -upgrade`) after
+  changing binaries.
+- **Interrupted kind cleanup / `local-kind` two-step fallback** — a failed `apply` can leave
+  the cluster behind; run `kind delete cluster --name interstellar` before re-running. If
+  provider configuration fails at apply time, use the two-step fallback
+  `terraform apply -target=kind_cluster.this` then `terraform apply`.
 - **Preconditions failing on empty credentials** — a `create_*_secret = true` flag with empty
-  credentials fails plan/apply by design; fill `terraform.tfvars` or point at an existing Secret.
-- **Secret values with a trailing newline** — `echo` adds a newline that corrupts the API key;
-  create the files with `printf '%s'`.
-- **Snap Docker `/tmp` isolation** — kind nodes cannot see outside the snap-confined `/tmp`;
-  run `mkdir -p "$HOME/tmp" && export TMPDIR="$HOME/tmp"` before `terraform apply`.
-- **Docker 29 + `kind load docker-image` `--all-platforms` OCI digest error** — import the image
-  into the kind node directly with `docker save "$img" | docker exec -i <kind-node> ctr
-  --namespace=k8s.io images import --digests -`.
+  credentials fails plan/apply by design; fill `terraform.tfvars` or point at an existing
+  Secret.
+- **Secret values with a trailing newline** — a newline written by `echo` corrupts the key when
+  the value is read from a file or from a shell substitution. This happens in two places:
+  `-var="bitcoin_testnet_api_key=$(cat key.txt)"` on the CLI (`$(...)` keeps the trailing
+  newline), or `file(...)` inside `.tf` code. Create the secret files with
+  `printf '%s' ... > key.txt` instead of `echo`. `trimspace(file("..."))` is a valid fix
+  **only inside `.tf` code** — `.tfvars` files accept literal values only, so neither `file()`
+  nor `trimspace()` is allowed there.

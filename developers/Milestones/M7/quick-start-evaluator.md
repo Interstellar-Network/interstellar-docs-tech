@@ -10,11 +10,13 @@ If you're reviewing Milestone 7 and prefer to start **immediately** — without 
 
 :::info Work-in-progress links
 
-All `containers` links on this page point to the branch [`338-339-kubernetes-terraform`](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform), the working branch for the pull request covering roadmap issues [#338](https://github.com/Interstellar-Network/roadmap/issues/338) (M7.2 Kubernetes) and [#339](https://github.com/Interstellar-Network/roadmap/issues/339) (M7.3 Terraform). Once that PR is merged, these links will be repointed to the M7 release tag.
+All `containers` links on this page point to the branch [`338-339-kubernetes-terraform`](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform), the working branch for the pull request covering roadmap issues [#338](https://github.com/Interstellar-Network/roadmap/issues/338) (M7.2 Kubernetes) and [#339](https://github.com/Interstellar-Network/roadmap/issues/339) (M7.3 Terraform). Existing links must be repointed to the M7 release tag **before** deleting that branch on PR merge (or the branch must be kept until every link is repointed).
+
+Note that the [`roadmap`](https://github.com/Interstellar-Network/roadmap) repository is **also private** (like `containers`), so reviewers need GitHub access to both org repositories for the #338, #339 and #92 links to resolve.
 
 :::
 
-### 👉 [Install the Toolchain on Ubuntu 26.04](/developers/Milestones/M7/setup-ubuntu)
+### 👉 [Install the Toolchain on Ubuntu 26.04](./setup-ubuntu.md)
 
 This is the **new** content of the M7 delivery and the recommended entry point:
 
@@ -22,25 +24,25 @@ This is the **new** content of the M7 delivery and the recommended entry point:
 - clones the [`containers` repo](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform) on the working branch (private repo — authentication required)
 - ends with a short toolchain verification block and next steps
 
-### 👉 [Deploy the Stack with Terraform/OpenTofu (local-kind)](/developers/Milestones/M7/components_delivered/terraform)
+### 👉 [Deploy the Stack with Terraform/OpenTofu (local-kind)](./components_delivered/terraform.md)
 
 The one-command path: Terraform/OpenTofu provisions the kind cluster **and** installs the Helm chart in a single `terraform apply`.
 
-### 👉 [Or walk through it with kind + Helm + kubectl](/developers/Milestones/M7/components_delivered/kubernetes)
+### 👉 [Or walk through it with kind + Helm + kubectl](./components_delivered/kubernetes.md)
 
 The step-by-step path: create the cluster, apply the pull/app secrets and install the chart with Helm directly.
 
 The milestone's **new** deliverables:
 
-- the **Helm chart** `interstellar-stack` — documented in [Kubernetes Deployment (M7.2)](/developers/Milestones/M7/components_delivered/kubernetes), with the full reference walkthrough in [`containers/docs/m7-kubernetes.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart) (authoritative source);
-- the **Terraform / OpenTofu provisioning** — documented in [Terraform / OpenTofu Provisioning (M7.3)](/developers/Milestones/M7/components_delivered/terraform), with the full reference walkthrough in [`containers/docs/m7-terraform.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-terraform.md#quickstart-local-kind) (authoritative source);
-- the **Ubuntu 26.04 toolchain setup** — see [Install the Toolchain on Ubuntu 26.04](/developers/Milestones/M7/setup-ubuntu).
+- the **Helm chart** `interstellar-stack` — documented in [Kubernetes Deployment (M7.2)](./components_delivered/kubernetes.md), with the full reference walkthrough in [`containers/docs/m7-kubernetes.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart) (authoritative source);
+- the **Terraform / OpenTofu provisioning** — documented in [Terraform / OpenTofu Provisioning (M7.3)](./components_delivered/terraform.md), with the full reference walkthrough in [`containers/docs/m7-terraform.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-terraform.md#quickstart-local-kind) (authoritative source);
+- the **Ubuntu 26.04 toolchain setup** — see [Install the Toolchain on Ubuntu 26.04](./setup-ubuntu.md).
 
 ## Milestone 7 scope
 
 Milestone 7 delivers the **deployment** layer of the Interstellar stack for orchestrated environments: **M7.2 Kubernetes** ([roadmap #338](https://github.com/Interstellar-Network/roadmap/issues/338)) packages the compose stack as a Helm chart, and **M7.3 Terraform** ([roadmap #339](https://github.com/Interstellar-Network/roadmap/issues/339)) provisions that chart with Terraform/OpenTofu. The continuous-delivery work spanning the milestone is tracked in the umbrella issue [#92 M7 Continuous Delivery](https://github.com/Interstellar-Network/roadmap/issues/92).
 
-The **compose stack path from M1–M6 is unchanged**: the local demo still runs from [`docker-compose.yml`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docker-compose.yml) and the [`docker-ipfs-init.sh`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docker-ipfs-init.sh) init script — see the [Milestone 6 shortcut](/developers/Milestones/M6/quick-start-evaluator) for the previously validated flows.
+The **compose stack path from M1–M6 still works locally**, but it was modified by the M7 containers PR: [`docker-compose.yml`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docker-compose.yml) now runs `init_circuits.sh` as a non-interactive entrypoint for `integritee_cli` instead of the interactive `demo_interstellar.sh`, and `stdin_open`/`tty` were removed from that service. `demo_interstellar.sh` can still be run manually by overriding the service entrypoint. The [`docker-ipfs-init.sh`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docker-ipfs-init.sh) init script is unchanged — see the [Milestone 6 shortcut](../M6/quick-start-evaluator.md) for the previously validated flows.
 
 :::info Milestone 7 Scope Clarification
 
@@ -56,7 +58,7 @@ Production readiness is **not claimed**: the upstream documentation is usage-foc
 | --- | --- | --- | --- |
 | M7.2 Kubernetes — Helm chart `interstellar-stack` | [#338](https://github.com/Interstellar-Network/roadmap/issues/338) | [chart directory](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform/k8s/charts/interstellar-stack) | [`docs/m7-kubernetes.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md) |
 | M7.3 Terraform — module + `local-kind` / `vm-k3s` environments | [#339](https://github.com/Interstellar-Network/roadmap/issues/339) | [`terraform/modules/interstellar-platform`](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform/terraform/modules/interstellar-platform), [`terraform/environments/local-kind`](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform/terraform/environments/local-kind), [`terraform/environments/vm-k3s`](https://github.com/Interstellar-Network/containers/tree/338-339-kubernetes-terraform/terraform/environments/vm-k3s) | [`docs/m7-terraform.md`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-terraform.md) |
-| Toolchain setup on Ubuntu 26.04 | — | [Ubuntu 26.04 Setup](/developers/Milestones/M7/setup-ubuntu) | this repo |
+| Toolchain setup on Ubuntu 26.04 | — | [Ubuntu 26.04 Setup](./setup-ubuntu.md) | this repo |
 
 ## Notes
 

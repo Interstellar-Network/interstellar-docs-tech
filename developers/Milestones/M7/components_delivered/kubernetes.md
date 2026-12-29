@@ -45,7 +45,9 @@ to the M7 release tag once that PR is merged.
 
 ## Prerequisites
 
-Install the toolchain first — see [Ubuntu 26.04 Setup](/developers/Milestones/M7/setup-ubuntu).
+Install the toolchain first — see [Ubuntu 26.04 Setup](../setup-ubuntu.md) (Ubuntu-archive
+apt `docker.io` + `kind`; snap `kubectl`, `helm` and `opentofu`; Terraform is an optional
+alternative).
 The relevant requirements from upstream
 [`Prerequisites`](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#prerequisites):
 
@@ -58,7 +60,7 @@ The relevant requirements from upstream
 - **Real** `BITCOIN_TESTNET_API_KEY` and `MOONPAY_SECRET_KEY` (ask Interstellar for testnet
   keys; placeholders never become ready).
 - Commands below assume your working directory is your `containers/` clone (see
-  [Get the containers repo](/developers/Milestones/M7/setup-ubuntu#get-the-containers-repo)).
+  [Get the containers repo](../setup-ubuntu.md#get-the-containers-repo)).
 
 ## Quickstart
 
@@ -80,15 +82,37 @@ never inlined here — only the values links above.
    kubectl create namespace interstellar
    ```
 
-3. **Create the GHCR image pull Secret** without putting the PAT in shell history
-   (`read -rs` + `--dry-run=client -o yaml | kubectl apply -f -`), then `unset GHCR_PAT`.
-   Full detail and rationale:
+3. **Create the GHCR image pull Secret** without putting the PAT in shell history:
+
+   ```bash
+   read -rs -p "GitHub read:packages PAT: " GHCR_PAT; echo
+   kubectl -n interstellar create secret docker-registry ghcr-pull \
+     --docker-server=ghcr.io \
+     --docker-username=<gh-user> \
+     --docker-password="$GHCR_PAT" \
+     --dry-run=client -o yaml | kubectl apply -f -
+   unset GHCR_PAT
+   ```
+
+   `read -s` keeps the PAT out of shell history, and `--dry-run=client -o yaml | kubectl apply -f -`
+   avoids writing the rendered Secret to disk. Never put a literal PAT on the command line
+   (it would land in shell history/`ps`). Upstream reference:
    [upstream Quickstart](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart).
 
-4. **Create the application Secret** out of band with
-   `kubectl -n interstellar create secret generic interstellar-app-secret` from
-   `BITCOIN_TESTNET_API_KEY` / `MOONPAY_SECRET_KEY` — prefer this (or an external secret
-   manager) over `helm --set`. See the warning below.
+4. **Create the application Secret** out of band (prefer this or an external secret manager
+   over `helm --set`):
+
+   ```bash
+   read -rs -p "BITCOIN_TESTNET_API_KEY: " BTC_KEY; echo
+   read -rs -p "MOONPAY_SECRET_KEY: " MP_KEY; echo
+   kubectl -n interstellar create secret generic interstellar-app-secret \
+     --from-literal=BITCOIN_TESTNET_API_KEY="$BTC_KEY" \
+     --from-literal=MOONPAY_SECRET_KEY="$MP_KEY"
+   unset BTC_KEY MP_KEY
+   ```
+
+   See the secret-handling warning below; upstream detail:
+   [upstream Quickstart](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart).
 
 5. **Install the chart** with dev values and the pre-created Secret:
 
@@ -108,10 +132,14 @@ never inlined here — only the values links above.
    kubectl -n interstellar logs job/interstellar-cli
    ```
 
-   The Job is immutable and does not rerun on upgrade; delete it
-   (`kubectl -n interstellar delete job interstellar-cli --ignore-not-found`) before any
-   re-run. The full interactive pinpad demo and its one-off pod invocation are in the
-   [upstream Quickstart](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart).
+   The Job runs `/usr/local/worker-cli/init_circuits.sh` non-interactively (checks
+   `OCW_CIRCUITS_STORAGE`, inserts the `circ` key, submits the circuits package and polls
+   until the storage is populated, then exits 0). Inserting `circ` requires the node to allow
+   unsafe RPC (`--rpc-methods unsafe` from `values-dev.yaml`; production `values.yaml`
+   defaults to `--rpc-methods safe`). The Job is immutable and does not rerun on upgrade;
+   delete it (`kubectl -n interstellar delete job interstellar-cli --ignore-not-found`)
+   before any re-run. The full interactive pinpad demo and its one-off pod invocation are in
+   the [upstream Quickstart](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#quickstart).
 
 7. **Clean up:**
 
@@ -120,13 +148,14 @@ never inlined here — only the values links above.
    ```
 
 :::warning Secret handling
-- Never commit real keys. Prefer an out-of-band `kubectl` Secret (or an external secret
-  manager) with `secrets.existingSecret` over `helm --set`: values passed on the command
-  line land in shell history and in the `sh.helm.release.v1.*` Helm release Secret.
-- If you let the chart create the Secret (`secrets.create=true`), supply keys via
-  `--set-file` or an untracked values file, and create those files with `printf '%s'` —
-  `--set-file` reads the file verbatim, so a trailing newline from `echo` is embedded in the
-  API key and breaks `/is_initialized`.
+- Never commit real keys. Helm stores **all** user-supplied values verbatim in the
+  `sh.helm.release.v1.*` release Secret — including `--set-file` content and untracked `-f`
+  files (`--set-file` only avoids shell history/`ps`). Only creating the Secret out of band
+  (`kubectl` or an external secret manager) and referencing it via `secrets.existingSecret`
+  keeps key values out of the release Secret.
+- If you let the chart create the Secret (`secrets.create=true`), create the key files with
+  `printf '%s'` — `--set-file` reads the file verbatim, so a trailing newline from `echo` is
+  embedded in the API key and breaks `/is_initialized`.
 - With a missing/invalid GHCR PAT or missing/invalid API keys, pods stay `NotReady` and the
   CLI Job stays pending or incomplete. That is expected — supply real credentials.
 - Before any rerun or `helm upgrade`, delete the Job:
@@ -156,44 +185,25 @@ The complete production checklist is upstream:
 
 ## Troubleshooting
 
-One line per known failure mode; the authoritative detail for every entry is the
+The four reviewer-blocking failures; the full list (Kubo POST probes, portless `ws://`
+URLs, `--set-file` newline corruption, `CreateContainerConfigError`, Docker 29 image import,
+and more) is in the
 [upstream `Troubleshooting` section](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#troubleshooting).
 
 - **`ImagePullBackOff` / `ErrImagePull`** — the `ghcr.io` images are private; create the
-  `ghcr-pull` docker-registry Secret with a `read:packages` PAT and pass
+  `ghcr-pull` docker-registry Secret with a `read:packages` PAT (Quickstart step 3) and pass
   `global.imagePullSecrets[0].name=ghcr-pull`.
-- **`integritee-node` `CrashLoopBackOff` / permission errors on `/data`** — on kind
-  `local-path` the PV is root:root and ignores fsGroup; set
-  `node.volumePermissions.enabled=true`.
-- **`integritee-service` stays `NotReady` (init container waiting)** — the `wait-for-node`
-  initContainer blocks until `system_health` reports `"isSyncing":false`; check the node
-  logs and probes.
-- **`integritee-service` runs as root** — intentional: the worker `entrypoint.sh` requires
-  root (`/data/.initialized`, HW `/var/run/aesmd`).
-- **Missing Secret key (`CreateContainerConfigError` / render failure)** — with
-  `secrets.create=true` both keys are required; otherwise pre-create the Secret or set
-  `secrets.existingSecret`.
-- **CLI Job waits forever** — its `wait-for-service` initContainer polls
-  `http://interstellar-service:4545/is_initialized` until HTTP 200, which needs live
+- **`integritee-node` `CrashLoopBackOff` or pods stuck `NotReady` / CLI Job waiting** — on kind
+  `local-path` the PV is root:root and ignores fsGroup, so set
+  `node.volumePermissions.enabled=true`; and `http://interstellar-service:4545/is_initialized`
+  (polled by the CLI Job's `wait-for-service` initContainer) returns 200 only with live
   `BITCOIN_TESTNET_API_KEY` / `MOONPAY_SECRET_KEY`.
-- **Kubo/IPFS probes fail with HTTP method errors** — Kubo's `/api/v0/*` API is POST-only;
-  the chart probes use `wget --spider --post-data ''` — do not replace them with plain GET.
-- **`ws://` / `wss://` URLs are portless (compose parity)** — override `service.args` /
-  `cliJob.args` with an explicit `:9944` / `:2090` if your client requires a port.
 - **Job immutable / does not rerun** — a `batch/v1` Job spec cannot be updated in place;
   `kubectl -n interstellar delete job interstellar-cli --ignore-not-found` before re-running
   or upgrading.
-- **Missing Secret warning in `helm install` output** — if `secrets.create=false` and
-  `secrets.existingSecret=""`, `interstellar-service` fails with
-  `CreateContainerConfigError` until `interstellar-app-secret` exists.
-- **`--set-file` secret values silently corrupted** — a trailing newline from `echo` ends up
-  inside the API key; create secret files with `printf '%s'`.
-- **Snap Docker `/tmp` isolation** — kind nodes cannot see files outside the snap-confined
-  `/tmp`; run `mkdir -p "$HOME/tmp" && export TMPDIR="$HOME/tmp"` before creating the
-  cluster.
-- **Docker 29 + `kind load docker-image` OCI digest error with `--all-platforms`** — import
-  images into the kind node directly with
-  `docker save "$img" | docker exec -i <kind-node> ctr --namespace=k8s.io images import --digests -`.
+- **Snap Docker `/tmp` isolation** — only if snap Docker was used despite the setup warning:
+  kind nodes cannot see files outside the snap-confined `/tmp`, so run
+  `mkdir -p "$HOME/tmp" && export TMPDIR="$HOME/tmp"` before creating the cluster.
 
-Everything above, with the exact commands and explanations:
+**Full troubleshooting, with exact commands and explanations:**
 [`docs/m7-kubernetes.md` — Troubleshooting](https://github.com/Interstellar-Network/containers/blob/338-339-kubernetes-terraform/docs/m7-kubernetes.md#troubleshooting).

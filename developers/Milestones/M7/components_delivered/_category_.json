@@ -1,8 +1,8 @@
 {
-    "label": "Integration Delivered",
+    "label": "Deployment Delivered",
     "position": 2,
     "link": {
       "type": "generated-index",
-      "description": "Integration delivered in Milestone 7"
+      "description": "Deployment delivered in Milestone 7"
     }
   }
